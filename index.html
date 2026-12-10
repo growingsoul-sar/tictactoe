@@ -27,6 +27,7 @@
 
         .screen { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; }
         #game { display: none; }
+        #lobby { justify-content: flex-start; overflow-y: auto; }
 
         .title { 
             font-family: 'Syncopate', sans-serif; font-size: 2.2rem; margin-bottom: 20px; text-align: center;
@@ -35,6 +36,16 @@
 
         .card { background: var(--panel); padding: 25px; border-radius: 28px; width: 100%; max-width: 380px; border: 1px solid var(--glass); }
         input, select { width: 100%; padding: 14px; margin: 8px 0; background: rgba(0,0,0,0.4); border: 1px solid #333; border-radius: 12px; color: white; font-family: inherit; }
+        .section-title { margin: 18px 0 4px; color: var(--accent); font-size: 0.9rem; }
+        .room-status, .feedback-status { min-height: 1.4em; font-size: 0.85rem; text-align: center; overflow-wrap: anywhere; }
+        .room-code { font-size: 1.8rem; font-weight: 700; letter-spacing: 0.25em; text-align: center; color: var(--accent); margin: 8px; }
+        .lobby-footer { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+        .feedback-panel {
+            position: fixed; inset: 0; z-index: 110; display: none; align-items: center; justify-content: center;
+            padding: 20px; background: rgba(0,0,0,0.88); backdrop-filter: blur(8px);
+        }
+        .feedback-panel .card { max-height: 90dvh; overflow-y: auto; }
+        textarea { width: 100%; min-height: 130px; padding: 14px; margin: 8px 0; resize: vertical; background: rgba(0,0,0,0.4); border: 1px solid #333; border-radius: 12px; color: white; font: inherit; }
 
         .btn { 
             width: 100%; padding: 16px; border-radius: 14px; border: none; font-weight: 700; 
@@ -93,16 +104,26 @@
                 <option value="gold">THEME: LUX GOLD</option>
             </select>
             <button class="btn" onclick="initGame()">START BATTLE</button>
+            <h2 class="section-title">PLAY WITH A FRIEND ONLINE</h2>
+            <button class="btn" onclick="createRoom()">CREATE FRIEND ROOM</button>
+            <input id="roomCodeInput" type="text" maxlength="6" placeholder="ENTER 6-CHARACTER ROOM CODE" aria-label="Room code" oninput="this.value=this.value.toUpperCase()">
+            <button class="btn" onclick="joinRoom()">JOIN FRIEND ROOM</button>
+            <div id="roomCode" class="room-code" style="display:none" aria-live="polite"></div>
+            <button id="copyRoomBtn" class="icon-btn" onclick="copyRoomInvite()" style="display:none; width:100%">COPY INVITE LINK</button>
+            <p id="roomStatus" class="room-status" aria-live="polite"></p>
             <button onclick="forceUpdate()" style="margin-top:25px; background:none; border:none; color:var(--accent); font-size:0.7rem; cursor:pointer; text-decoration: underline; width: 100%;">SYNC APP UPDATES</button>
         </div>
-        <div class="footer">DEVELOPED BY ~Sark</div>
+        <div class="lobby-footer">
+            <button class="icon-btn" onclick="openFeedback()">💬 SEND FEEDBACK</button>
+            <div class="footer">DEVELOPED BY ~Sark</div>
+        </div>
     </div>
 
     <div id="game" class="screen">
         <div style="width:100%; max-width:340px; display:flex; justify-content:space-between; margin-bottom:15px; align-items: center;">
             <button class="icon-btn" onclick="goHome()">🏠 QUIT</button>
             <div id="status" style="color:var(--accent); font-weight:bold; font-size: 0.9rem;">X TURN</div>
-            <button class="icon-btn" onclick="resetRound()">🔄 RESET</button>
+            <button id="resetBtn" class="icon-btn" onclick="resetRound()">🔄 RESET</button>
         </div>
 
         <div class="scoreboard">
@@ -125,6 +146,24 @@
         <div class="footer">DEVELOPED BY ~Sark</div>
     </div>
 
+    <div id="feedbackPanel" class="feedback-panel" role="dialog" aria-modal="true" aria-labelledby="feedbackTitle">
+        <div class="card">
+            <h2 id="feedbackTitle" class="section-title">SEND FEEDBACK</h2>
+            <p>Your message goes directly to the developer's private feedback inbox.</p>
+            <form onsubmit="submitFeedback(event)">
+                <input id="feedbackName" type="text" maxlength="60" placeholder="YOUR NAME (OPTIONAL)" aria-label="Your name, optional">
+                <textarea id="feedbackMessage" maxlength="3000" required placeholder="WHAT WOULD YOU LIKE TO SHARE?" aria-label="Your feedback"></textarea>
+                <button id="feedbackSubmit" class="btn" type="submit">SEND MESSAGE</button>
+            </form>
+            <p id="feedbackStatus" class="feedback-status" aria-live="polite"></p>
+            <button class="icon-btn" onclick="closeFeedback()" style="width:100%">CLOSE</button>
+        </div>
+    </div>
+
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+    <script src="firebase-config.js"></script>
     <script>
         const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
         
@@ -149,8 +188,293 @@
 
         let state = {
             board: Array(9).fill(""), turn: "X", active: true, mode: "ai",
-            p1Wins: 0, p2Wins: 0, p1Name: "SARK", difficulty: 0.2
+            p1Wins: 0, p2Wins: 0, p1Name: "SARK", difficulty: 0.2,
+            p2Name: "P2", onlineSymbol: "", matchShown: false
         };
+        let firebaseAuth = null;
+        let firestore = null;
+        let onlineRoomRef = null;
+        let onlineRoomUnsubscribe = null;
+
+        async function ensureBackend() {
+            const config = window.FIREBASE_CONFIG;
+            if (!config || !config.apiKey || config.apiKey === "YOUR_API_KEY" || !config.projectId) {
+                throw new Error("Online features are not configured yet. Follow the Firebase setup in README.md.");
+            }
+            if (!firebase.apps.length) firebase.initializeApp(config);
+            firebaseAuth = firebase.auth();
+            firestore = firebase.firestore();
+            if (!firebaseAuth.currentUser) await firebaseAuth.signInAnonymously();
+        }
+
+        function setRoomStatus(message) {
+            document.getElementById('roomStatus').innerText = message;
+            if (state.mode === "online" && document.getElementById('game').style.display === 'flex') {
+                document.getElementById('status').innerText = message;
+            }
+        }
+
+        function backendErrorMessage(error) {
+            console.error("Firebase operation failed:", error);
+            return error.code === "permission-denied"
+                ? "Firebase denied the request. Check that Anonymous Authentication is enabled and Firestore rules are deployed."
+                : (error.message || "Could not connect to Firebase. Check your connection and project setup.");
+        }
+
+        function getPlayerName() {
+            return document.getElementById('p1Input').value.trim().slice(0, 20).toUpperCase() || "PLAYER";
+        }
+
+        function makeRoomCode() {
+            const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+            const bytes = new Uint8Array(6);
+            crypto.getRandomValues(bytes);
+            return Array.from(bytes, byte => alphabet[byte % alphabet.length]).join("");
+        }
+
+        async function createRoom() {
+            setRoomStatus("Connecting...");
+            try {
+                await ensureBackend();
+                let ref;
+                let code;
+                for (let attempt = 0; attempt < 5; attempt++) {
+                    code = makeRoomCode();
+                    ref = firestore.collection("rooms").doc(code);
+                    const created = await firestore.runTransaction(async transaction => {
+                        const existing = await transaction.get(ref);
+                        if (existing.exists) return false;
+                        transaction.set(ref, {
+                            code,
+                            players: { X: { uid: firebaseAuth.currentUser.uid, name: getPlayerName() }, O: null },
+                            board: Array(9).fill(""),
+                            turn: "X",
+                            active: true,
+                            scores: { X: 0, O: 0 },
+                            roundWinner: null,
+                            matchWinner: null
+                        });
+                        return true;
+                    });
+                    if (created) break;
+                    ref = null;
+                }
+                if (!ref) throw new Error("Could not reserve a room code. Please try again.");
+                document.getElementById('roomCode').innerText = code;
+                document.getElementById('roomCode').style.display = 'block';
+                document.getElementById('copyRoomBtn').style.display = 'block';
+                setRoomStatus("Room created. Share the code or invite link with your friend.");
+                listenToRoom(ref);
+            } catch (error) {
+                setRoomStatus(backendErrorMessage(error));
+            }
+        }
+
+        async function joinRoom() {
+            const code = document.getElementById('roomCodeInput').value.trim().toUpperCase();
+            if (!/^[A-HJ-NP-Z2-9]{6}$/.test(code)) {
+                setRoomStatus("Enter a valid 6-character room code.");
+                return;
+            }
+            setRoomStatus("Joining room...");
+            try {
+                await ensureBackend();
+                const ref = firestore.collection("rooms").doc(code);
+                await firestore.runTransaction(async transaction => {
+                    const snapshot = await transaction.get(ref);
+                    if (!snapshot.exists) throw new Error("Room not found. Check the code and try again.");
+                    const room = snapshot.data();
+                    const uid = firebaseAuth.currentUser.uid;
+                    if (room.players.X.uid === uid || room.players.O?.uid === uid) return;
+                    if (room.players.O) throw new Error("This room already has two players.");
+                    transaction.update(ref, {
+                        "players.O": { uid, name: getPlayerName() }
+                    });
+                });
+                document.getElementById('roomCode').innerText = code;
+                listenToRoom(ref);
+            } catch (error) {
+                setRoomStatus(backendErrorMessage(error));
+            }
+        }
+
+        function listenToRoom(ref) {
+            if (onlineRoomUnsubscribe) onlineRoomUnsubscribe();
+            onlineRoomRef = ref;
+            onlineRoomUnsubscribe = ref.onSnapshot(snapshot => {
+                if (!snapshot.exists) {
+                    setRoomStatus("This room no longer exists.");
+                    return;
+                }
+                const room = snapshot.data();
+                if (!room.players.O) {
+                    setRoomStatus("Waiting for your friend to join...");
+                    return;
+                }
+                state.mode = "online";
+                state.onlineSymbol = room.players.X.uid === firebaseAuth.currentUser.uid ? "X" : "O";
+                state.p1Name = room.players.X.name;
+                state.p2Name = room.players.O.name;
+                document.getElementById('lobby').style.display = 'none';
+                document.getElementById('game').style.display = 'flex';
+                startMusic();
+                renderOnlineRoom(room);
+            }, error => setRoomStatus(backendErrorMessage(error)));
+        }
+
+        async function copyRoomInvite() {
+            const code = document.getElementById('roomCode').innerText;
+            const invite = new URL(window.location.href);
+            invite.hash = "room=" + code;
+            try {
+                await navigator.clipboard.writeText(invite.toString());
+                setRoomStatus("Invite link copied. You can also share code " + code + ".");
+            } catch (error) {
+                console.error("Could not copy invite link:", error);
+                setRoomStatus("Copy failed. Share this room code with your friend: " + code);
+            }
+        }
+
+        function renderOnlineRoom(room) {
+            state.board = room.board;
+            state.turn = room.turn;
+            state.active = room.active;
+            state.p1Wins = room.scores.X;
+            state.p2Wins = room.scores.O;
+            document.getElementById('p1Label').innerText = state.p1Name;
+            document.getElementById('p2Label').innerText = state.p2Name;
+            updateDots('p1Dots', state.p1Wins);
+            updateDots('p2Dots', state.p2Wins);
+
+            const board = document.getElementById('board');
+            board.innerHTML = '';
+            for (let i = 0; i < 9; i++) {
+                const cell = document.createElement('div');
+                cell.className = 'cell' + (room.board[i] ? ' ' + room.board[i].toLowerCase() : '');
+                cell.innerText = room.board[i];
+                cell.onclick = () => handleMove(i);
+                board.appendChild(cell);
+            }
+
+            const winningLine = room.roundWinner && room.roundWinner !== "draw"
+                ? checkWin(room.board, room.roundWinner)
+                : null;
+            if (winningLine) {
+                winningLine.forEach(index => board.children[index].classList.add('winner-cell'));
+            }
+            const status = document.getElementById('status');
+            status.innerText = room.active
+                ? (room.turn === "X" ? state.p1Name : state.p2Name) + " TURN"
+                : (room.roundWinner === "draw" ? "ROUND DRAW" : (room.roundWinner === "X" ? state.p1Name : state.p2Name) + " WINS ROUND");
+            document.getElementById('resetBtn').style.display = 'none';
+            const nextBtn = document.getElementById('nextBtn');
+            nextBtn.style.display = !room.active && !room.matchWinner ? 'block' : 'none';
+            nextBtn.innerText = "NEXT ROUND";
+
+            const overlay = document.getElementById('congrats-overlay');
+            if (room.matchWinner) {
+                const winnerName = room.matchWinner === "X" ? state.p1Name : state.p2Name;
+                document.getElementById('winner-sub').innerText = winnerName + " SECURED THE WIN";
+                overlay.style.display = 'flex';
+                if (!state.matchShown) {
+                    state.matchShown = true;
+                    if (room.matchWinner === state.onlineSymbol) { sfxWin(); if (window.confetti) confetti(); }
+                    else sfxLose();
+                    stopMusic();
+                }
+            } else {
+                state.matchShown = false;
+                overlay.style.display = 'none';
+            }
+        }
+
+        async function makeOnlineMove(index) {
+            if (!onlineRoomRef || !state.active || state.onlineSymbol !== state.turn) return;
+            try {
+                await firestore.runTransaction(async transaction => {
+                    const snapshot = await transaction.get(onlineRoomRef);
+                    if (!snapshot.exists) throw new Error("This room no longer exists.");
+                    const room = snapshot.data();
+                    if (!room.active || room.turn !== state.onlineSymbol || room.board[index] !== "") return;
+                    const board = room.board.slice();
+                    board[index] = state.onlineSymbol;
+                    const win = checkWin(board, state.onlineSymbol);
+                    const draw = !win && !board.includes("");
+                    const scores = { ...room.scores };
+                    if (win) scores[state.onlineSymbol]++;
+                    transaction.update(onlineRoomRef, {
+                        board,
+                        scores,
+                        turn: state.onlineSymbol === "X" ? "O" : "X",
+                        active: !win && !draw,
+                        roundWinner: win ? state.onlineSymbol : (draw ? "draw" : null),
+                        matchWinner: win && scores[state.onlineSymbol] === 2 ? state.onlineSymbol : null
+                    });
+                });
+            } catch (error) {
+                setRoomStatus(backendErrorMessage(error));
+            }
+        }
+
+        async function advanceOnlineRound(rematch) {
+            if (!onlineRoomRef) return;
+            try {
+                await firestore.runTransaction(async transaction => {
+                    const snapshot = await transaction.get(onlineRoomRef);
+                    if (!snapshot.exists) throw new Error("This room no longer exists.");
+                    const room = snapshot.data();
+                    if (rematch ? !room.matchWinner : (room.active || room.matchWinner)) return;
+                    transaction.update(onlineRoomRef, {
+                        board: Array(9).fill(""),
+                        turn: Math.random() > 0.5 ? "X" : "O",
+                        active: true,
+                        roundWinner: null,
+                        matchWinner: null,
+                        ...(rematch ? { scores: { X: 0, O: 0 } } : {})
+                    });
+                });
+            } catch (error) {
+                setRoomStatus(backendErrorMessage(error));
+            }
+        }
+
+        function openFeedback() {
+            document.getElementById('feedbackPanel').style.display = 'flex';
+            document.getElementById('feedbackStatus').innerText = "";
+            document.getElementById('feedbackMessage').focus();
+        }
+
+        function closeFeedback() {
+            document.getElementById('feedbackPanel').style.display = 'none';
+        }
+
+        async function submitFeedback(event) {
+            event.preventDefault();
+            const message = document.getElementById('feedbackMessage').value.trim();
+            const status = document.getElementById('feedbackStatus');
+            const submitButton = document.getElementById('feedbackSubmit');
+            if (!message) {
+                status.innerText = "Please enter your feedback.";
+                return;
+            }
+            submitButton.disabled = true;
+            status.innerText = "Sending...";
+            try {
+                await ensureBackend();
+                await firestore.collection("feedback").add({
+                    name: document.getElementById('feedbackName').value.trim().slice(0, 60),
+                    message: message.slice(0, 3000),
+                    createdAt: firebase.firestore.FieldValue.serverTimestamp()
+                });
+                status.innerText = "Sent. Thank you for helping improve Neo Match!";
+                document.getElementById('feedbackMessage').value = "";
+                document.getElementById('feedbackName').value = "";
+            } catch (error) {
+                status.innerText = backendErrorMessage(error);
+            } finally {
+                submitButton.disabled = false;
+            }
+        }
 
         function applyTheme(t) { document.body.className = t === 'default' ? '' : 'theme-' + t; }
 
@@ -164,18 +488,28 @@
         }
 
         function initGame() {
+            if (onlineRoomUnsubscribe) onlineRoomUnsubscribe();
+            onlineRoomUnsubscribe = null;
+            onlineRoomRef = null;
             state.p1Name = document.getElementById('p1Input').value.toUpperCase() || "SARK";
             state.mode = document.getElementById('modeInput').value;
+            state.p2Name = state.mode === 'ai' ? "AI" : "P2";
             state.difficulty = parseFloat(document.getElementById('diffInput').value);
+            state.matchShown = false;
             document.getElementById('p1Label').innerText = state.p1Name;
-            document.getElementById('p2Label').innerText = state.mode === 'ai' ? "AI" : "P2";
+            document.getElementById('p2Label').innerText = state.p2Name;
             document.getElementById('lobby').style.display = 'none';
             document.getElementById('game').style.display = 'flex';
+            document.getElementById('resetBtn').style.display = 'block';
             startMusic();
             resetTournament();
         }
 
         function handleMove(i) {
+            if (state.mode === "online") {
+                makeOnlineMove(i);
+                return;
+            }
             if (!state.active || state.board[i] !== "") return;
             makeMove(i, state.turn);
             if (state.active && state.mode === "ai" && state.turn === "O") {
@@ -274,6 +608,10 @@
         }
 
         function resetRound() {
+            if (state.mode === "online") {
+                advanceOnlineRound(false);
+                return;
+            }
             state.board = Array(9).fill("");
             state.active = true;
             document.getElementById('nextBtn').style.display = 'none';
@@ -290,9 +628,14 @@
         }
 
         function resetTournament() {
+            if (state.mode === "online") {
+                advanceOnlineRound(true);
+                return;
+            }
             state.p1Wins = 0; state.p2Wins = 0;
             updateDots('p1Dots', 0); updateDots('p2Dots', 0);
             document.getElementById('congrats-overlay').style.display = 'none';
+            state.matchShown = false;
             resetRound();
         }
 
@@ -305,12 +648,26 @@
 
         function goHome() {
             stopMusic();
+            if (onlineRoomUnsubscribe) onlineRoomUnsubscribe();
+            onlineRoomUnsubscribe = null;
+            onlineRoomRef = null;
+            state.mode = "ai";
+            state.matchShown = false;
             state.p1Wins = 0; state.p2Wins = 0;
             document.getElementById('game').style.display = 'none';
             document.getElementById('congrats-overlay').style.display = 'none';
             document.getElementById('lobby').style.display = 'flex';
+            document.getElementById('resetBtn').style.display = 'block';
         }
     </script> <script>
+        window.addEventListener('load', () => {
+            const inviteCode = new URLSearchParams(window.location.hash.slice(1)).get('room');
+            if (inviteCode && /^[A-HJ-NP-Z2-9]{6}$/i.test(inviteCode)) {
+                document.getElementById('roomCodeInput').value = inviteCode.toUpperCase();
+                setRoomStatus("Invite code loaded. Enter your name, then join the room.");
+            }
+        });
+
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
                 navigator.serviceWorker.register('sw.js').then(reg => {

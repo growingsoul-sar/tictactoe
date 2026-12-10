@@ -24,5 +24,25 @@ A high-performance, futuristic Tic-Tac-Toe engine featuring a **Quantum Minimax 
 2. Select your opponent (Quantum AI or Local Human).
 3. Be the first to win 2 rounds to earn your Badge!
 
+## 🔌 Set up online rooms and feedback
+
+The app is hosted as a static site, so online play and feedback need a Firebase project:
+
+1. Create a Firebase project and register a Web app.
+2. In Firebase Console, enable **Authentication → Sign-in method → Anonymous** and add `growingsoul-sar.github.io` under **Authentication → Settings → Authorized domains**.
+3. Create a **Cloud Firestore** database.
+4. Copy the Web app config into `firebase-config.js`, replacing the placeholder values. The web config is public; do not put service-account keys or other private credentials in this file.
+5. From a terminal with the Firebase CLI installed, select your project and deploy the included Firestore rules:
+
+   ```sh
+   firebase login
+   firebase use --add
+   firebase deploy --only firestore:rules
+   ```
+
+6. Publish the site to GitHub Pages. Create a room and share its code or invite link; the friend opens the link, enters a name, and joins. Test the two players in separate browsers or profiles.
+
+Feedback is saved in the Firebase Console under **Firestore Database → `feedback`**. The app confirms submission only after Firestore accepts the message. Client access to read, edit, or delete feedback is denied by `firestore.rules`; review the inbox from your Firebase project owner account. Firebase does not email or notify you automatically.
+
 ## 🤝 Contributing
 Feel free to **fork** this project and add your own features! Pull requests are welcome.
