@@ -50,6 +50,8 @@ Feedback is saved in the Firebase Console under **Firestore Database → `feedba
 
 Online room codes appear immediately while the app connects. Firebase authentication is warmed in the background, and online moves show immediate local feedback with sound while Firestore syncs them to the other player. The other player's update speed still depends on their connection and the Firestore database's region.
 
+If a player clicks **QUIT** before the match is complete, the other player is notified and returned to the lobby. Closing a tab or losing connection cannot be reliably detected by Firestore alone; that requires a separate presence service.
+
 Player name, theme, audio preference, and arcade record are saved locally in the browser. The record is per device/browser and is not shared between devices or Firebase accounts. Only completed best-of-three matches update the record.
 
 ## 🤝 Contributing

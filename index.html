@@ -54,6 +54,13 @@
         }
         .feedback-panel .card { max-height: 90dvh; overflow-y: auto; }
         textarea { width: 100%; min-height: 130px; padding: 14px; margin: 8px 0; resize: vertical; background: rgba(0,0,0,0.4); border: 1px solid #333; border-radius: 12px; color: white; font: inherit; }
+        .app-notice {
+            position: fixed; z-index: 120; left: 50%; bottom: max(20px, env(safe-area-inset-bottom));
+            display: none; width: min(420px, calc(100% - 32px)); padding: 14px 18px;
+            transform: translateX(-50%); border: 1px solid var(--accent); border-radius: 14px;
+            background: var(--panel); color: var(--text); text-align: center;
+            box-shadow: 0 12px 40px rgba(0,0,0,0.45);
+        }
 
         .btn { 
             width: 100%; padding: 16px; border-radius: 14px; border: none; font-weight: 700; 
@@ -216,6 +223,7 @@
             <button class="icon-btn" onclick="closeFeedback()" style="width:100%">CLOSE</button>
         </div>
     </div>
+    <div id="appNotice" class="app-notice" role="status" aria-live="polite"></div>
 
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -273,6 +281,7 @@
         let roomOperationPending = false;
         let onlineMusicStarted = false;
         let pendingLocalSound = null;
+        let appNoticeTimer = null;
 
         function ensureBackend() {
             if (!backendReadyPromise) {
@@ -313,6 +322,14 @@
             document.getElementById('roomStatus').innerText = message;
             if (state.mode === "online" && document.getElementById('game').style.display === 'flex') {
                 document.getElementById('status').innerText = message;
+            }
+
+            function showAppNotice(message) {
+                const notice = document.getElementById('appNotice');
+                notice.innerText = message;
+                notice.style.display = 'block';
+                clearTimeout(appNoticeTimer);
+                appNoticeTimer = setTimeout(() => { notice.style.display = 'none'; }, 5000);
             }
         }
 
@@ -454,6 +471,10 @@
                     }
                 }
                 onlineRoomData = room;
+                if (room.leftBy && room.leftBy !== firebaseAuth.currentUser.uid) {
+                    returnToLobbyAfterOpponentLeft();
+                    return;
+                }
                 if (!room.players.O) {
                     setRoomStatus("Waiting for your friend to join...");
                     return;
@@ -466,6 +487,30 @@
                 document.getElementById('game').style.display = 'flex';
                 renderOnlineRoom(room);
             }, error => setRoomStatus(backendErrorMessage(error)));
+        }
+
+        function returnToLobbyAfterOpponentLeft() {
+            const message = "Your opponent left the match. You have been returned to the lobby.";
+            goHome();
+            setRoomStatus(message);
+            showAppNotice(message);
+        }
+
+        async function notifyOpponentLeft(roomRef, uid) {
+            try {
+                await firestore.runTransaction(async transaction => {
+                    const snapshot = await transaction.get(roomRef);
+                    if (!snapshot.exists) return;
+                    const room = snapshot.data();
+                    if (room.matchWinner || room.leftBy || !room.players.O) return;
+                    if (room.players.X.uid !== uid && room.players.O.uid !== uid) return;
+                    transaction.update(roomRef, { leftBy: uid });
+                });
+            } catch (error) {
+                const message = "You returned to the lobby, but Firebase could not notify your opponent. " + backendErrorMessage(error);
+                setRoomStatus(message);
+                showAppNotice(message);
+            }
         }
 
         async function copyRoomInvite() {
@@ -969,6 +1014,12 @@
         }
 
         function goHome() {
+            const leavingRoom = onlineRoomRef;
+            const leavingUid = firebaseAuth?.currentUser?.uid;
+            if (state.mode === "online" && leavingRoom && leavingUid
+                && onlineRoomData?.players.O && !onlineRoomData.matchWinner && !onlineRoomData.leftBy) {
+                notifyOpponentLeft(leavingRoom, leavingUid);
+            }
             stopMusic();
             if (onlineRoomUnsubscribe) onlineRoomUnsubscribe();
             onlineRoomUnsubscribe = null;
