@@ -1,27 +1,26 @@
-const CACHE_NAME = 'sark-ultimate-v8.1'; // Change this number every time you update!
+const CACHE_NAME = 'neo-match-v8.2';
 const ASSETS = [
   './',
   './index.html',
   './manifest.json',
+  './firebase-config.js',
   'https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js'
 ];
 
-// 1. Install Phase: Cache files and skip waiting
 self.addEventListener('install', (event) => {
-  self.skipWaiting(); // <--- ADD THIS
+  self.skipWaiting();
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS))
   );
 });
 
-// 2. Activate Phase: Clean up old caches and take control immediately
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) => {
       return Promise.all(
         keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))
       );
-    }).then(() => self.clients.claim()) // <--- ADD THIS
+    }).then(() => self.clients.claim())
   );
 });
 
