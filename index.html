@@ -19,27 +19,35 @@
         .theme-gold { --bg: #111; --panel: #1f1f1f; --accent: #fbbf24; --x-color: #fff; --o-color: #f59e0b; }
 
         * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; outline: none; }
-        body { 
-            background: var(--bg); color: var(--text); margin: 0; 
-            font-family: 'Space Grotesk', sans-serif; height: 100dvh; 
-            display: flex; flex-direction: column; overflow: hidden; transition: 0.4s;
+        body {
+            background: var(--bg);
+            background: radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 52%), var(--bg);
+            color: var(--text); margin: 0; font-family: 'Space Grotesk', sans-serif;
+            height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; transition: background 0.4s;
         }
 
-        .screen { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; }
+        .screen { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; }
         #game { display: none; }
-        #lobby { justify-content: flex-start; overflow-y: auto; }
+        #lobby { justify-content: flex-start; overflow-y: auto; overscroll-behavior: contain; }
 
         .title { 
-            font-family: 'Syncopate', sans-serif; font-size: 2.2rem; margin-bottom: 20px; text-align: center;
+            font-family: 'Syncopate', sans-serif; font-size: clamp(1.7rem, 7vw, 2.2rem); margin: 18px 0 4px; text-align: center;
             background: linear-gradient(90deg, var(--x-color), var(--accent)); -webkit-background-clip: text; -webkit-text-fill-color: transparent;
         }
 
-        .card { background: var(--panel); padding: 25px; border-radius: 28px; width: 100%; max-width: 380px; border: 1px solid var(--glass); }
+        .subtitle { margin: 0 0 18px; font-size: 0.78rem; opacity: 0.65; letter-spacing: 0.18em; text-align: center; }
+        .card { background: var(--panel); padding: 22px; border-radius: 28px; width: 100%; max-width: 420px; border: 1px solid var(--glass); box-shadow: 0 18px 60px rgba(0,0,0,0.28); }
         input, select { width: 100%; padding: 14px; margin: 8px 0; background: rgba(0,0,0,0.4); border: 1px solid #333; border-radius: 12px; color: white; font-family: inherit; }
-        .section-title { margin: 18px 0 4px; color: var(--accent); font-size: 0.9rem; }
+        input::placeholder, textarea::placeholder { color: rgba(255,255,255,0.55); }
+        .section-title { margin: 18px 0 8px; color: var(--accent); font-size: 0.9rem; }
         .room-status, .feedback-status { min-height: 1.4em; font-size: 0.85rem; text-align: center; overflow-wrap: anywhere; }
         .room-code { font-size: 1.8rem; font-weight: 700; letter-spacing: 0.25em; text-align: center; color: var(--accent); margin: 8px; }
         .lobby-footer { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+        .stats-card { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 12px; margin: 12px 0; border-radius: 16px; background: var(--glass); text-align: center; }
+        .stat-value { display: block; color: var(--accent); font-size: 1.25rem; font-weight: 700; }
+        .stat-label { display: block; margin-top: 3px; font-size: 0.62rem; opacity: 0.65; letter-spacing: 0.08em; }
+        .sound-control { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 10px 0; }
+        .sound-control span { font-size: 0.85rem; opacity: 0.8; }
         .feedback-panel {
             position: fixed; inset: 0; z-index: 110; display: none; align-items: center; justify-content: center;
             padding: 20px; background: rgba(0,0,0,0.88); backdrop-filter: blur(8px);
@@ -52,6 +60,7 @@
             background: var(--accent); color: #000; cursor: pointer; text-transform: uppercase; transition: 0.2s;
         }
         .btn:active { transform: scale(0.95); }
+        .btn:disabled, .icon-btn:disabled { cursor: not-allowed; opacity: 0.55; transform: none; }
         .btn-share { background: #5865F2; color: white; margin-top: 10px; }
         
         .icon-btn { 
@@ -62,15 +71,27 @@
         .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; width: 100%; max-width: 340px; aspect-ratio: 1; margin: 15px 0; }
         .cell { 
             background: var(--panel); border-radius: 20px; display: flex; align-items: center; justify-content: center; 
-            font-size: 3.2rem; font-weight: 700; cursor: pointer; border: 1px solid var(--glass); transition: 0.2s;
+            appearance: none; padding: 0; color: inherit; font: inherit; font-size: 3.2rem; font-weight: 700; cursor: pointer; border: 1px solid var(--glass); transition: transform 0.15s, background 0.2s, border-color 0.2s;
         }
+        .cell:not(:disabled):hover { transform: translateY(-2px); border-color: var(--accent); }
+        .cell:disabled { cursor: default; }
         .cell.x { color: var(--x-color); text-shadow: 0 0 15px var(--x-color); animation: pop 0.3s forwards; }
         .cell.o { color: var(--o-color); text-shadow: 0 0 15px var(--o-color); animation: pop 0.3s forwards; }
         
         @keyframes pop { 0% { transform: scale(0.5); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
         .winner-cell { background: var(--accent) !important; color: #000 !important; }
 
-        .scoreboard { display: flex; justify-content: space-between; width: 100%; max-width: 340px; padding: 18px; background: var(--glass); border-radius: 20px; margin-bottom: 10px; }
+        .game-toolbar { width: 100%; max-width: 380px; display: grid; grid-template-columns: auto 1fr auto; gap: 8px; margin-bottom: 16px; align-items: center; }
+        #status { min-width: 0; overflow-wrap: anywhere; }
+        .game-actions { display: flex; gap: 7px; }
+        .game-actions .icon-btn { padding: 11px 12px; }
+        .match-mode { margin: 0 0 8px; font-size: 0.68rem; letter-spacing: 0.16em; opacity: 0.55; text-align: center; }
+        .scoreboard { display: flex; justify-content: space-between; gap: 10px; width: 100%; max-width: 340px; padding: 10px; background: var(--glass); border-radius: 20px; margin-bottom: 8px; }
+        .score-player { width: 50%; min-width: 0; padding: 10px; border: 1px solid transparent; border-radius: 14px; transition: 0.2s; }
+        .score-player.active { border-color: var(--accent); background: rgba(255,255,255,0.06); }
+        .player-heading { display: flex; align-items: center; gap: 7px; font-weight: 700; overflow-wrap: anywhere; }
+        .player-mark { font-weight: 700; color: var(--x-color); }
+        .score-player:last-child .player-mark { color: var(--o-color); }
         .dot { width: 14px; height: 14px; border-radius: 50%; background: #333; margin: 2px; display: inline-block; }
         .dot.won { background: var(--accent); box-shadow: 0 0 10px var(--accent); }
 
@@ -80,34 +101,59 @@
         }
 
         .footer { margin-top: 20px; font-size: 0.75rem; opacity: 0.6; letter-spacing: 3px; font-weight: bold; }
+        :focus-visible { outline: 3px solid white; outline-offset: 3px; }
+        @media (max-width: 390px) {
+            .screen { padding: 14px; }
+            .card { padding: 17px; }
+            .grid { gap: 8px; }
+            .cell { border-radius: 16px; font-size: 2.8rem; }
+            .game-toolbar { grid-template-columns: auto 1fr auto; gap: 5px; }
+            .game-toolbar > .icon-btn, .game-actions .icon-btn { padding: 10px 8px; font-size: 0.72rem; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+        }
     </style>
 </head>
 <body>
 
     <div id="lobby" class="screen">
         <h1 class="title">NEO MATCH</h1>
+        <p class="subtitle">CLASSIC ARCADE. NEON SOUL.</p>
         <div class="card">
-            <input type="text" id="p1Input" placeholder="YOUR NAME">
-            <select id="diffInput">
+            <label class="section-title" for="p1Input">PLAYER NAME</label>
+            <input type="text" id="p1Input" maxlength="20" placeholder="ENTER YOUR NAME" autocomplete="nickname">
+            <select id="diffInput" aria-label="AI difficulty">
                 <option value="0.6">LEVEL: EASY (NOOB)</option>
                 <option value="0.2">LEVEL: PRO (CHALLENGE)</option>
                 <option value="0">LEVEL: GOD (UNBEATABLE)</option>
             </select>
-            <select id="modeInput">
+            <select id="modeInput" aria-label="Game mode">
                 <option value="ai">VS QUANTUM AI</option>
                 <option value="pvp">LOCAL HUMAN BATTLE</option>
             </select>
-            <select id="themeInput" onchange="applyTheme(this.value)">
+            <select id="themeInput" aria-label="Visual theme" onchange="applyTheme(this.value)">
                 <option value="default">THEME: CYBER NEON</option>
                 <option value="matrix">THEME: MATRIX CODE</option>
                 <option value="vapor">THEME: VAPORWAVE</option>
                 <option value="gold">THEME: LUX GOLD</option>
             </select>
+            <div class="sound-control">
+                <span>GAME AUDIO</span>
+                <button id="soundToggleLobby" class="icon-btn" type="button" onclick="toggleAudio()" aria-pressed="true">🔊 SOUND ON</button>
+            </div>
             <button class="btn" onclick="initGame()">START BATTLE</button>
+            <h2 class="section-title">YOUR ARCADE RECORD · THIS DEVICE</h2>
+            <div class="stats-card" aria-label="Your record on this device">
+                <div><span id="statMatches" class="stat-value">0</span><span class="stat-label">MATCHES</span></div>
+                <div><span id="statWins" class="stat-value">0</span><span class="stat-label">WINS</span></div>
+                <div><span id="statLosses" class="stat-value">0</span><span class="stat-label">LOSSES</span></div>
+                <div><span id="statStreak" class="stat-value">0</span><span class="stat-label">BEST STREAK</span></div>
+            </div>
             <h2 class="section-title">PLAY WITH A FRIEND ONLINE</h2>
-            <button class="btn" onclick="createRoom()">CREATE FRIEND ROOM</button>
+            <button id="createRoomBtn" class="btn" onclick="createRoom()">CREATE FRIEND ROOM</button>
             <input id="roomCodeInput" type="text" maxlength="6" placeholder="ENTER 6-CHARACTER ROOM CODE" aria-label="Room code" oninput="this.value=this.value.toUpperCase()">
-            <button class="btn" onclick="joinRoom()">JOIN FRIEND ROOM</button>
+            <button id="joinRoomBtn" class="btn" onclick="joinRoom()">JOIN FRIEND ROOM</button>
             <div id="roomCode" class="room-code" style="display:none" aria-live="polite"></div>
             <button id="copyRoomBtn" class="icon-btn" onclick="copyRoomInvite()" style="display:none; width:100%">COPY INVITE LINK</button>
             <p id="roomStatus" class="room-status" aria-live="polite"></p>
@@ -115,20 +161,31 @@
         </div>
         <div class="lobby-footer">
             <button class="icon-btn" onclick="openFeedback()">💬 SEND FEEDBACK</button>
+            <p id="feedbackNotice" class="feedback-status" aria-live="polite"></p>
             <div class="footer">DEVELOPED BY ~Sark</div>
         </div>
     </div>
 
     <div id="game" class="screen">
-        <div style="width:100%; max-width:340px; display:flex; justify-content:space-between; margin-bottom:15px; align-items: center;">
+        <div class="game-toolbar">
             <button class="icon-btn" onclick="goHome()">🏠 QUIT</button>
-            <div id="status" style="color:var(--accent); font-weight:bold; font-size: 0.9rem;">X TURN</div>
-            <button id="resetBtn" class="icon-btn" onclick="resetRound()">🔄 RESET</button>
+            <div id="status" aria-live="polite" style="color:var(--accent); font-weight:bold; font-size: 0.9rem; text-align:center;">X TURN</div>
+            <div class="game-actions">
+                <button id="soundToggleGame" class="icon-btn" type="button" onclick="toggleAudio()" aria-label="Toggle game audio" aria-pressed="true">🔊</button>
+                <button id="resetBtn" class="icon-btn" onclick="resetRound()">🔄 RESET</button>
+            </div>
         </div>
 
+        <p class="match-mode">BEST OF THREE · FIRST TO TWO WINS</p>
         <div class="scoreboard">
-            <div><span id="p1Label">P1</span> <div id="p1Dots"></div></div>
-            <div style="text-align:right"><span id="p2Label">P2</span> <div id="p2Dots"></div></div>
+            <div id="p1Card" class="score-player">
+                <div class="player-heading"><span class="player-mark">X</span><span id="p1Label">P1</span></div>
+                <div id="p1Dots" aria-label="Player one round wins"></div>
+            </div>
+            <div id="p2Card" class="score-player" style="text-align:right">
+                <div class="player-heading" style="justify-content:flex-end"><span id="p2Label">P2</span><span class="player-mark">O</span></div>
+                <div id="p2Dots" aria-label="Player two round wins"></div>
+            </div>
         </div>
 
         <div class="grid" id="board"></div>
@@ -150,7 +207,7 @@
         <div class="card">
             <h2 id="feedbackTitle" class="section-title">SEND FEEDBACK</h2>
             <p>Your message goes directly to the developer's private feedback inbox.</p>
-            <form onsubmit="submitFeedback(event)">
+            <form id="feedbackForm" onsubmit="submitFeedback(event)">
                 <input id="feedbackName" type="text" maxlength="60" placeholder="YOUR NAME (OPTIONAL)" aria-label="Your name, optional">
                 <textarea id="feedbackMessage" maxlength="3000" required placeholder="WHAT WOULD YOU LIKE TO SHARE?" aria-label="Your feedback"></textarea>
                 <button id="feedbackSubmit" class="btn" type="submit">SEND MESSAGE</button>
@@ -168,6 +225,7 @@
         const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
         
         function playNote(freq, type="sine", dur=0.1, vol=0.08) {
+            if (!audioEnabled) return;
             const o = audioCtx.createOscillator(); const g = audioCtx.createGain();
             o.type = type; o.frequency.value = freq;
             g.gain.setValueAtTime(vol, audioCtx.currentTime);
@@ -179,6 +237,7 @@
         let bgLoop;
         function startMusic() {
             stopMusic();
+            if (!audioEnabled) return;
             bgLoop = setInterval(() => { playNote(110, "triangle", 0.8, 0.012); }, 1200);
         }
         function stopMusic() { clearInterval(bgLoop); }
@@ -186,25 +245,68 @@
         function sfxWin() { [523, 659, 783, 1046].forEach((f, i) => setTimeout(() => playNote(f, "sine", 0.5, 0.1), i * 120)); }
         function sfxLose() { [220, 180, 140].forEach((f, i) => setTimeout(() => playNote(f, "sawtooth", 0.6, 0.1), i * 180)); }
 
+        function setBoardEnabled(enabled) {
+            document.querySelectorAll('.cell').forEach((cell, index) => {
+                cell.disabled = !enabled || state.board[index] !== "";
+            });
+        }
+
+        function setActivePlayer(symbol) {
+            document.getElementById('p1Card').classList.toggle('active', symbol === "X");
+            document.getElementById('p2Card').classList.toggle('active', symbol === "O");
+        }
+
         let state = {
             board: Array(9).fill(""), turn: "X", active: true, mode: "ai",
             p1Wins: 0, p2Wins: 0, p1Name: "SARK", difficulty: 0.2,
             p2Name: "P2", onlineSymbol: "", matchShown: false
         };
+        let playerStats = { matches: 0, wins: 0, losses: 0, streak: 0, bestStreak: 0 };
+        let audioEnabled = true;
         let firebaseAuth = null;
         let firestore = null;
+        let backendReadyPromise = null;
         let onlineRoomRef = null;
         let onlineRoomUnsubscribe = null;
+        let onlineRoomData = null;
+        let onlineMovePending = false;
+        let roomOperationPending = false;
+        let onlineMusicStarted = false;
+        let pendingLocalSound = null;
 
-        async function ensureBackend() {
-            const config = window.FIREBASE_CONFIG;
-            if (!config || !config.apiKey || config.apiKey === "YOUR_API_KEY" || !config.projectId) {
-                throw new Error("Online features are not configured yet. Follow the Firebase setup in README.md.");
+        function ensureBackend() {
+            if (!backendReadyPromise) {
+                backendReadyPromise = (async () => {
+                    const config = window.FIREBASE_CONFIG;
+                    if (!config || !config.apiKey || config.apiKey === "YOUR_API_KEY" || !config.projectId) {
+                        throw new Error("Online features are not configured yet. Follow the Firebase setup in README.md.");
+                    }
+                    if (typeof firebase === "undefined") throw new Error("Firebase could not load. Check your internet connection.");
+                    if (!firebase.apps.length) firebase.initializeApp(config);
+                    firebaseAuth = firebase.auth();
+                    firestore = firebase.firestore();
+
+                    await new Promise((resolve, reject) => {
+                        let unsubscribe;
+                        unsubscribe = firebaseAuth.onAuthStateChanged(user => {
+                            if (unsubscribe) unsubscribe();
+                            resolve(user);
+                        }, error => {
+                            if (unsubscribe) unsubscribe();
+                            reject(error);
+                        });
+                    });
+                    if (!firebaseAuth.currentUser) await firebaseAuth.signInAnonymously();
+                })().catch(error => {
+                    backendReadyPromise = null;
+                    throw error;
+                });
             }
-            if (!firebase.apps.length) firebase.initializeApp(config);
-            firebaseAuth = firebase.auth();
-            firestore = firebase.firestore();
-            if (!firebaseAuth.currentUser) await firebaseAuth.signInAnonymously();
+            return backendReadyPromise;
+        }
+
+        if (window.FIREBASE_CONFIG?.apiKey && window.FIREBASE_CONFIG.apiKey !== "YOUR_API_KEY") {
+            ensureBackend().catch(error => console.warn("Firebase preconnection failed; it will retry when needed.", error));
         }
 
         function setRoomStatus(message) {
@@ -222,7 +324,13 @@
         }
 
         function getPlayerName() {
-            return document.getElementById('p1Input').value.trim().slice(0, 20).toUpperCase() || "PLAYER";
+            const name = document.getElementById('p1Input').value.trim().slice(0, 20).toUpperCase() || "PLAYER";
+            try {
+                localStorage.setItem('neoMatch.name', name);
+            } catch (error) {
+                console.warn("Could not save the player name:", error);
+            }
+            return name;
         }
 
         function makeRoomCode() {
@@ -232,14 +340,25 @@
             return Array.from(bytes, byte => alphabet[byte % alphabet.length]).join("");
         }
 
+        function setRoomButtonsBusy(busy) {
+            document.getElementById('createRoomBtn').disabled = busy;
+            document.getElementById('joinRoomBtn').disabled = busy;
+        }
+
         async function createRoom() {
-            setRoomStatus("Connecting...");
+            if (roomOperationPending) return;
+            roomOperationPending = true;
+            setRoomButtonsBusy(true);
+            let code = makeRoomCode();
+            const roomCode = document.getElementById('roomCode');
+            roomCode.innerText = code;
+            roomCode.style.display = 'block';
+            document.getElementById('copyRoomBtn').style.display = 'none';
+            setRoomStatus("Preparing room " + code + "...");
             try {
                 await ensureBackend();
                 let ref;
-                let code;
                 for (let attempt = 0; attempt < 5; attempt++) {
-                    code = makeRoomCode();
                     ref = firestore.collection("rooms").doc(code);
                     const created = await firestore.runTransaction(async transaction => {
                         const existing = await transaction.get(ref);
@@ -258,25 +377,34 @@
                     });
                     if (created) break;
                     ref = null;
+                    code = makeRoomCode();
+                    roomCode.innerText = code;
                 }
                 if (!ref) throw new Error("Could not reserve a room code. Please try again.");
-                document.getElementById('roomCode').innerText = code;
-                document.getElementById('roomCode').style.display = 'block';
                 document.getElementById('copyRoomBtn').style.display = 'block';
-                setRoomStatus("Room created. Share the code or invite link with your friend.");
+                setRoomStatus("Room " + code + " is ready. Share the code or invite link with your friend.");
                 listenToRoom(ref);
             } catch (error) {
-                setRoomStatus(backendErrorMessage(error));
+                setRoomStatus("Room setup failed; the displayed code is not active. " + backendErrorMessage(error));
+            } finally {
+                roomOperationPending = false;
+                setRoomButtonsBusy(false);
             }
         }
 
         async function joinRoom() {
+            if (roomOperationPending) return;
             const code = document.getElementById('roomCodeInput').value.trim().toUpperCase();
             if (!/^[A-HJ-NP-Z2-9]{6}$/.test(code)) {
                 setRoomStatus("Enter a valid 6-character room code.");
                 return;
             }
-            setRoomStatus("Joining room...");
+            roomOperationPending = true;
+            setRoomButtonsBusy(true);
+            document.getElementById('roomCode').innerText = code;
+            document.getElementById('roomCode').style.display = 'block';
+            document.getElementById('copyRoomBtn').style.display = 'none';
+            setRoomStatus("Connecting to room " + code + "...");
             try {
                 await ensureBackend();
                 const ref = firestore.collection("rooms").doc(code);
@@ -295,18 +423,37 @@
                 listenToRoom(ref);
             } catch (error) {
                 setRoomStatus(backendErrorMessage(error));
+            } finally {
+                roomOperationPending = false;
+                setRoomButtonsBusy(false);
             }
         }
 
         function listenToRoom(ref) {
             if (onlineRoomUnsubscribe) onlineRoomUnsubscribe();
             onlineRoomRef = ref;
+            onlineRoomData = null;
+            onlineMovePending = false;
+            pendingLocalSound = null;
+            onlineMusicStarted = false;
             onlineRoomUnsubscribe = ref.onSnapshot(snapshot => {
                 if (!snapshot.exists) {
                     setRoomStatus("This room no longer exists.");
                     return;
                 }
                 const room = snapshot.data();
+                if (onlineRoomData) {
+                    const changedIndex = room.board.findIndex((mark, index) => mark && mark !== onlineRoomData.board[index]);
+                    if (changedIndex !== -1) {
+                        const mark = room.board[changedIndex];
+                        if (pendingLocalSound?.index === changedIndex && pendingLocalSound.mark === mark) {
+                            pendingLocalSound = null;
+                        } else {
+                            playNote(mark === "X" ? 440 : 330, "sine", 0.1);
+                        }
+                    }
+                }
+                onlineRoomData = room;
                 if (!room.players.O) {
                     setRoomStatus("Waiting for your friend to join...");
                     return;
@@ -317,7 +464,6 @@
                 state.p2Name = room.players.O.name;
                 document.getElementById('lobby').style.display = 'none';
                 document.getElementById('game').style.display = 'flex';
-                startMusic();
                 renderOnlineRoom(room);
             }, error => setRoomStatus(backendErrorMessage(error)));
         }
@@ -349,12 +495,16 @@
             const board = document.getElementById('board');
             board.innerHTML = '';
             for (let i = 0; i < 9; i++) {
-                const cell = document.createElement('div');
+                const cell = document.createElement('button');
+                cell.type = 'button';
                 cell.className = 'cell' + (room.board[i] ? ' ' + room.board[i].toLowerCase() : '');
                 cell.innerText = room.board[i];
+                cell.disabled = !room.active || room.turn !== state.onlineSymbol || Boolean(room.board[i]);
+                cell.setAttribute('aria-label', `Square ${i + 1}${room.board[i] ? ', ' + room.board[i] : ', empty'}`);
                 cell.onclick = () => handleMove(i);
                 board.appendChild(cell);
             }
+            setActivePlayer(room.active ? room.turn : null);
 
             const winningLine = room.roundWinner && room.roundWinner !== "draw"
                 ? checkWin(room.board, room.roundWinner)
@@ -366,7 +516,9 @@
             status.innerText = room.active
                 ? (room.turn === "X" ? state.p1Name : state.p2Name) + " TURN"
                 : (room.roundWinner === "draw" ? "ROUND DRAW" : (room.roundWinner === "X" ? state.p1Name : state.p2Name) + " WINS ROUND");
-            document.getElementById('resetBtn').style.display = 'none';
+            const resetButton = document.getElementById('resetBtn');
+            resetButton.style.display = 'block';
+            resetButton.disabled = room.active || Boolean(room.matchWinner);
             const nextBtn = document.getElementById('nextBtn');
             nextBtn.style.display = !room.active && !room.matchWinner ? 'block' : 'none';
             nextBtn.innerText = "NEXT ROUND";
@@ -378,41 +530,75 @@
                 overlay.style.display = 'flex';
                 if (!state.matchShown) {
                     state.matchShown = true;
-                    if (room.matchWinner === state.onlineSymbol) { sfxWin(); if (window.confetti) confetti(); }
+                    const didWin = room.matchWinner === state.onlineSymbol;
+                    recordMatchResult(didWin ? "win" : "loss");
+                    if (didWin) { sfxWin(); if (window.confetti) confetti(); }
                     else sfxLose();
                     stopMusic();
+                    onlineMusicStarted = false;
                 }
             } else {
                 state.matchShown = false;
                 overlay.style.display = 'none';
+                if (!onlineMusicStarted) {
+                    startMusic();
+                    onlineMusicStarted = true;
+                }
             }
         }
 
         async function makeOnlineMove(index) {
-            if (!onlineRoomRef || !state.active || state.onlineSymbol !== state.turn) return;
+            if (!onlineRoomRef || !state.active || onlineMovePending || state.onlineSymbol !== state.turn || state.board[index] !== "") return;
+            const symbol = state.onlineSymbol;
+            const cell = document.getElementById('board').children[index];
+            if (!cell) return;
+
+            onlineMovePending = true;
+            state.active = false;
+            setBoardEnabled(false);
+            cell.innerText = symbol;
+            cell.setAttribute('aria-label', `Square ${index + 1}, ${symbol}`);
+            cell.classList.add(symbol.toLowerCase());
+            pendingLocalSound = { index, mark: symbol };
+            playNote(symbol === "X" ? 440 : 330, "sine", 0.1);
+            document.getElementById('status').innerText = "SENDING MOVE...";
             try {
+                let moveApplied = false;
                 await firestore.runTransaction(async transaction => {
+                    moveApplied = false;
                     const snapshot = await transaction.get(onlineRoomRef);
                     if (!snapshot.exists) throw new Error("This room no longer exists.");
                     const room = snapshot.data();
-                    if (!room.active || room.turn !== state.onlineSymbol || room.board[index] !== "") return;
+                    if (!room.active || room.turn !== symbol || room.board[index] !== "") return;
                     const board = room.board.slice();
-                    board[index] = state.onlineSymbol;
-                    const win = checkWin(board, state.onlineSymbol);
+                    board[index] = symbol;
+                    const win = checkWin(board, symbol);
                     const draw = !win && !board.includes("");
                     const scores = { ...room.scores };
-                    if (win) scores[state.onlineSymbol]++;
+                    if (win) scores[symbol]++;
                     transaction.update(onlineRoomRef, {
                         board,
                         scores,
-                        turn: state.onlineSymbol === "X" ? "O" : "X",
+                        turn: symbol === "X" ? "O" : "X",
                         active: !win && !draw,
-                        roundWinner: win ? state.onlineSymbol : (draw ? "draw" : null),
-                        matchWinner: win && scores[state.onlineSymbol] === 2 ? state.onlineSymbol : null
+                        roundWinner: win ? symbol : (draw ? "draw" : null),
+                        matchWinner: win && scores[symbol] === 2 ? symbol : null
                     });
+                    moveApplied = true;
                 });
+                if (!moveApplied) {
+                    const snapshot = await onlineRoomRef.get({ source: "server" });
+                    if (snapshot.exists) {
+                        onlineRoomData = snapshot.data();
+                        renderOnlineRoom(onlineRoomData);
+                    }
+                }
             } catch (error) {
+                pendingLocalSound = null;
+                if (onlineRoomData) renderOnlineRoom(onlineRoomData);
                 setRoomStatus(backendErrorMessage(error));
+            } finally {
+                onlineMovePending = false;
             }
         }
 
@@ -466,9 +652,9 @@
                     message: message.slice(0, 3000),
                     createdAt: firebase.firestore.FieldValue.serverTimestamp()
                 });
-                status.innerText = "Sent. Thank you for helping improve Neo Match!";
-                document.getElementById('feedbackMessage').value = "";
-                document.getElementById('feedbackName').value = "";
+                document.getElementById('feedbackForm').reset();
+                closeFeedback();
+                document.getElementById('feedbackNotice').innerText = "Feedback sent. Thank you!";
             } catch (error) {
                 status.innerText = backendErrorMessage(error);
             } finally {
@@ -476,7 +662,107 @@
             }
         }
 
-        function applyTheme(t) { document.body.className = t === 'default' ? '' : 'theme-' + t; }
+        function loadPlayerStats() {
+            try {
+                const saved = JSON.parse(localStorage.getItem('neoMatch.stats.v1') || '{}');
+                const count = value => Number.isSafeInteger(value) && value >= 0 ? value : 0;
+                return {
+                    matches: count(saved.matches),
+                    wins: count(saved.wins),
+                    losses: count(saved.losses),
+                    streak: count(saved.streak),
+                    bestStreak: count(saved.bestStreak)
+                };
+            } catch (error) {
+                console.warn("Could not load the local match record:", error);
+                return { matches: 0, wins: 0, losses: 0, streak: 0, bestStreak: 0 };
+            }
+        }
+
+        function renderStats() {
+            document.getElementById('statMatches').innerText = playerStats.matches;
+            document.getElementById('statWins').innerText = playerStats.wins;
+            document.getElementById('statLosses').innerText = playerStats.losses;
+            document.getElementById('statStreak').innerText = playerStats.bestStreak;
+        }
+
+        function recordMatchResult(result) {
+            playerStats.matches++;
+            if (result === "win") {
+                playerStats.wins++;
+                playerStats.streak++;
+                playerStats.bestStreak = Math.max(playerStats.bestStreak, playerStats.streak);
+            } else {
+                playerStats.losses++;
+                playerStats.streak = 0;
+            }
+            renderStats();
+            try {
+                localStorage.setItem('neoMatch.stats.v1', JSON.stringify(playerStats));
+            } catch (error) {
+                console.warn("Could not save the local match record:", error);
+            }
+        }
+
+        function updateAudioButtons() {
+            const lobbyButton = document.getElementById('soundToggleLobby');
+            const gameButton = document.getElementById('soundToggleGame');
+            lobbyButton.innerText = audioEnabled ? "🔊 SOUND ON" : "🔇 SOUND OFF";
+            lobbyButton.setAttribute('aria-pressed', String(audioEnabled));
+            gameButton.innerText = audioEnabled ? "🔊" : "🔇";
+            gameButton.setAttribute('aria-label', audioEnabled ? "Mute game audio" : "Enable game audio");
+            gameButton.setAttribute('aria-pressed', String(audioEnabled));
+        }
+
+        function toggleAudio() {
+            audioEnabled = !audioEnabled;
+            updateAudioButtons();
+            try {
+                localStorage.setItem('neoMatch.audio', audioEnabled ? "on" : "off");
+            } catch (error) {
+                console.warn("Could not save the audio preference:", error);
+            }
+            if (!audioEnabled) {
+                stopMusic();
+            } else if (document.getElementById('game').style.display === 'flex'
+                && document.getElementById('congrats-overlay').style.display !== 'flex') {
+                startMusic();
+            }
+        }
+
+        function restorePreferences() {
+            playerStats = loadPlayerStats();
+            try {
+                const savedName = localStorage.getItem('neoMatch.name');
+                const savedTheme = localStorage.getItem('neoMatch.theme');
+                const savedAudio = localStorage.getItem('neoMatch.audio');
+                if (savedName) document.getElementById('p1Input').value = savedName.slice(0, 20);
+                if (['default', 'matrix', 'vapor', 'gold'].includes(savedTheme)) {
+                    document.getElementById('themeInput').value = savedTheme;
+                    applyTheme(savedTheme, false);
+                }
+                audioEnabled = savedAudio !== "off";
+            } catch (error) {
+                console.warn("Could not load saved game preferences:", error);
+            }
+            renderStats();
+            updateAudioButtons();
+        }
+
+        function applyTheme(theme, persist = true) {
+            const themes = ['default', 'matrix', 'vapor', 'gold'];
+            if (!themes.includes(theme)) return;
+            document.body.className = theme === 'default' ? '' : 'theme-' + theme;
+            if (persist) {
+                try {
+                    localStorage.setItem('neoMatch.theme', theme);
+                } catch (error) {
+                    console.warn("Could not save the theme preference:", error);
+                }
+            }
+        }
+
+        restorePreferences();
 
         function forceUpdate() {
             if ('serviceWorker' in navigator) {
@@ -491,7 +777,19 @@
             if (onlineRoomUnsubscribe) onlineRoomUnsubscribe();
             onlineRoomUnsubscribe = null;
             onlineRoomRef = null;
-            state.p1Name = document.getElementById('p1Input').value.toUpperCase() || "SARK";
+            onlineRoomData = null;
+            onlineMovePending = false;
+            onlineMusicStarted = false;
+            pendingLocalSound = null;
+            const enteredName = document.getElementById('p1Input').value.trim().slice(0, 20);
+            state.p1Name = enteredName.toUpperCase() || "SARK";
+            if (enteredName) {
+                try {
+                    localStorage.setItem('neoMatch.name', enteredName);
+                } catch (error) {
+                    console.warn("Could not save the player name:", error);
+                }
+            }
             state.mode = document.getElementById('modeInput').value;
             state.p2Name = state.mode === 'ai' ? "AI" : "P2";
             state.difficulty = parseFloat(document.getElementById('diffInput').value);
@@ -501,6 +799,8 @@
             document.getElementById('lobby').style.display = 'none';
             document.getElementById('game').style.display = 'flex';
             document.getElementById('resetBtn').style.display = 'block';
+            document.getElementById('resetBtn').disabled = false;
+            document.getElementById('nextBtn').style.display = 'none';
             startMusic();
             resetTournament();
         }
@@ -514,6 +814,8 @@
             makeMove(i, state.turn);
             if (state.active && state.mode === "ai" && state.turn === "O") {
                 state.active = false;
+                document.getElementById('status').innerText = "AI THINKING...";
+                setBoardEnabled(false);
                 setTimeout(aiLogic, 600);
             }
         }
@@ -522,6 +824,7 @@
             state.board[i] = char;
             const cells = document.querySelectorAll('.cell');
             cells[i].innerText = char;
+            cells[i].setAttribute('aria-label', `Square ${i + 1}, ${char}`);
             cells[i].classList.add(char.toLowerCase());
             playNote(char === "X" ? 440 : 330, "sine", 0.1);
 
@@ -536,6 +839,8 @@
                 const displayTurn = state.turn === "X" ? state.p1Name : (state.mode === 'ai' ? "AI" : "P2");
                 document.getElementById('status').innerText = displayTurn + " TURN";
                 state.active = true;
+                setActivePlayer(state.turn);
+                setBoardEnabled(true);
             }
         }
 
@@ -584,12 +889,15 @@
 
         function endRound(winner) {
             state.active = false;
+            setBoardEnabled(false);
+            setActivePlayer(null);
             if (winner === "X") { state.p1Wins++; updateDots('p1Dots', state.p1Wins); }
             if (winner === "O") { state.p2Wins++; updateDots('p2Dots', state.p2Wins); }
 
             if (state.p1Wins === 2 || state.p2Wins === 2) {
                 stopMusic();
                 const finalist = state.p1Wins === 2 ? state.p1Name : (state.mode === 'ai' ? "AI" : "P2");
+                recordMatchResult(state.p1Wins === 2 ? "win" : "loss");
                 if (state.p1Wins === 2) { sfxWin(); confetti(); } else { sfxLose(); }
                 document.getElementById('winner-sub').innerText = finalist + " SECURED THE WIN";
                 setTimeout(() => document.getElementById('congrats-overlay').style.display = 'flex', 500);
@@ -617,14 +925,26 @@
             document.getElementById('nextBtn').style.display = 'none';
             document.getElementById('board').innerHTML = '';
             for(let i=0; i<9; i++) {
-                const c = document.createElement('div'); c.className = 'cell';
+                const c = document.createElement('button');
+                c.type = 'button';
+                c.className = 'cell';
+                c.setAttribute('aria-label', `Square ${i + 1}, empty`);
                 c.onclick = () => handleMove(i);
                 document.getElementById('board').appendChild(c);
             }
             state.turn = Math.random() > 0.5 ? "X" : "O";
             const starter = state.turn === "X" ? state.p1Name : (state.mode === 'ai' ? "AI" : "P2");
             document.getElementById('status').innerText = starter + " STARTS";
-            if(state.mode === 'ai' && state.turn === "O") { state.active = false; setTimeout(aiLogic, 600); }
+            if(state.mode === 'ai' && state.turn === "O") {
+                state.active = false;
+                document.getElementById('status').innerText = "AI THINKING...";
+                setBoardEnabled(false);
+                setActivePlayer("O");
+                setTimeout(aiLogic, 600);
+            } else {
+                setBoardEnabled(true);
+                setActivePlayer(state.turn);
+            }
         }
 
         function resetTournament() {
@@ -636,11 +956,13 @@
             updateDots('p1Dots', 0); updateDots('p2Dots', 0);
             document.getElementById('congrats-overlay').style.display = 'none';
             state.matchShown = false;
+            startMusic();
             resetRound();
         }
 
         function shareScore() {
-            const text = `I just dominated Neo Match! Can you beat my streak? Check out the game by ~Sark`;
+            const result = document.getElementById('winner-sub').innerText;
+            const text = `${result} in Neo Match. Challenge me to a best-of-three match!`;
             if (navigator.share) {
                 navigator.share({ title: 'NEO MATCH', text: text, url: window.location.href });
             } else { alert("Share not supported on this device. Copy the URL to invite friends!"); }
@@ -651,6 +973,10 @@
             if (onlineRoomUnsubscribe) onlineRoomUnsubscribe();
             onlineRoomUnsubscribe = null;
             onlineRoomRef = null;
+            onlineRoomData = null;
+            onlineMovePending = false;
+            onlineMusicStarted = false;
+            pendingLocalSound = null;
             state.mode = "ai";
             state.matchShown = false;
             state.p1Wins = 0; state.p2Wins = 0;
@@ -658,6 +984,7 @@
             document.getElementById('congrats-overlay').style.display = 'none';
             document.getElementById('lobby').style.display = 'flex';
             document.getElementById('resetBtn').style.display = 'block';
+            document.getElementById('resetBtn').disabled = false;
         }
     </script> <script>
         window.addEventListener('load', () => {

@@ -10,8 +10,12 @@ A high-performance, futuristic Tic-Tac-Toe engine featuring a **Quantum Minimax 
 ## ✨ Features
 * **🤖 Quantum AI:** Powered by the Minimax algorithm. It's nearly impossible to beat.
 * **🏆 Tournament Mode:** Best of 3 match system with a "God Badge" reward.
-* **🌓 Dual Themes:** Switch between "Cyber-Dark" and "Retro-Light" modes.
-* **🔊 Audio Synth:** Real-time synthesized sound effects (no external files needed).
+* **👥 Online Rooms:** Create a room and invite a friend to play live using a six-character code.
+* **💬 Feedback:** Send feedback to the developer's private Firestore inbox.
+* **🌓 Multiple Themes:** Switch between cyber neon, Matrix, vaporwave, and gold.
+* **🔊 Audio Controls:** Toggle the synthesized soundtrack and move sounds.
+* **📊 Arcade Record:** Track completed matches, wins, losses, and best win streak on this device.
+* **♿ Keyboard Friendly:** Play with accessible board buttons and visible keyboard focus.
 * **📱 Responsive:** Optimized for both PiBooks and Mobile devices.
 
 ## 🛠️ Tech Stack
@@ -43,6 +47,10 @@ The app is hosted as a static site, so online play and feedback need a Firebase 
 6. Publish the site to GitHub Pages. Create a room and share its code or invite link; the friend opens the link, enters a name, and joins. Test the two players in separate browsers or profiles.
 
 Feedback is saved in the Firebase Console under **Firestore Database → `feedback`**. The app confirms submission only after Firestore accepts the message. Client access to read, edit, or delete feedback is denied by `firestore.rules`; review the inbox from your Firebase project owner account. Firebase does not email or notify you automatically.
+
+Online room codes appear immediately while the app connects. Firebase authentication is warmed in the background, and online moves show immediate local feedback with sound while Firestore syncs them to the other player. The other player's update speed still depends on their connection and the Firestore database's region.
+
+Player name, theme, audio preference, and arcade record are saved locally in the browser. The record is per device/browser and is not shared between devices or Firebase accounts. Only completed best-of-three matches update the record.
 
 ## 🤝 Contributing
 Feel free to **fork** this project and add your own features! Pull requests are welcome.
